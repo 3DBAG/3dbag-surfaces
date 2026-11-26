@@ -104,7 +104,8 @@ def triangulate_polygon(
     """Returns the points and triangles for a given CityJSON polygon"""
 
     points = vertices[np.hstack(face)]
-    normal = surface_normal(points)
+    # Only the exterior ring defines the oriented plane of the face.
+    normal = surface_normal(points[: len(face[0])])
     holes = [0]
     for ring in face:
         holes.append(len(ring) + holes[-1])

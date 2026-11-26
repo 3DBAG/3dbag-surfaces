@@ -157,3 +157,60 @@ def test_input_dicts_not_mutated(target, adjacent):
     assert (
         len(adjacent_cm["CityObjects"][adjacent_id]["geometry"]) == adjacent_geom_count
     )
+
+
+def test_courtyard_excluded_from_roof_and_ground(target):
+    cm, part_id = target
+    geom = cm["CityObjects"][part_id]["geometry"][0]
+    # Two courtyards (15 m² and 20.25 m²) in a 10 m × 5 m box.
+    for xmin, xmax, ymin in [(0.5, 4.5, 1), (5, 9.5, 0.25)]:
+        start = len(cm["vertices"])
+        corners = [(xmin, 4.75), (xmax, 4.75), (xmax, ymin), (xmin, ymin)]
+        for z in (0, 8):
+            cm["vertices"].extend([[cx, cy, z] for cx, cy in corners])
+        bottom = list(range(start, start + 4))
+        top = [i + 4 for i in bottom]
+        geom["boundaries"][0].append(bottom[::-1])
+        geom["boundaries"][1].append(top)
+        for a, b in zip(bottom, bottom[1:] + bottom[:1]):
+            geom["boundaries"].append([[a, b, b + 4, a + 4]])
+            geom["semantics"]["values"].append(2)
+
+    result = shared_walls(target, adjacent=[])
+
+    assert result.area_roof_flat == pytest.approx(14.75)
+    assert result.area_ground == pytest.approx(14.75)
+    assert result.area_roof_sloped == pytest.approx(0.0)
+
+
+def test_concave_roof_area():
+    # Isolated LoD 2.2 roof face from pand 0503100000030277 (pipeline issue 182).
+    vertices = [
+        [4.718, 25.393, 12.663],
+        [21.257, 22.923, 12.683],
+        [18.492, 1.914, 12.686],
+        [14.437, 2.469, 12.681],
+        [14.360, 2.380, 12.681],
+        [14.090, 2.516, 12.681],
+        [1.748, 4.205, 12.666],
+        [0.774, 4.338, 12.665],
+        [0.234, 4.412, 12.664],
+        [0.000, 2.674, 12.664],
+        [19.810, 0.000, 12.688],
+        [23.109, 24.458, 12.684],
+        [4.932, 26.917, 12.663],
+    ]
+    geom = {
+        "type": "MultiSurface",
+        "lod": "2.2",
+        "boundaries": [[list(range(len(vertices)))]],
+        "semantics": {"surfaces": [{"type": "RoofSurface"}], "values": [0]},
+    }
+    cm = {"vertices": vertices, "CityObjects": {"part": {"geometry": [geom]}}}
+
+    result = shared_walls((cm, "part"), adjacent=[])
+
+    # This nearly horizontal face projects to 99.03888 m² in XY.
+    assert result.area_roof_flat + result.area_roof_sloped == pytest.approx(
+        99.03888, abs=0.001
+    )

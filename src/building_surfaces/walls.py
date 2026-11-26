@@ -92,6 +92,9 @@ def shared_walls(
         cityjson.to_triangulated_polydata(target_geom, target_model.vertices).clean(),
     )
 
+    # Measure the original semantic triangles before optional intersection repair.
+    area, _, _ = geometry.area_by_surface(target_mesh, tri_mesh=target_tri_mesh)
+
     if repair:
         mfix = MeshFix(target_tri_mesh)
         mfix.repair()
@@ -133,8 +136,6 @@ def shared_walls(
     target_tri_mesh.points += t_origin
     for adj_mesh in adj_tri_meshes:
         adj_mesh.points += t_origin
-
-    area, _, _ = geometry.area_by_surface(target_mesh)
 
     return SharedWallResult(
         area_shared_wall=shared_area,
