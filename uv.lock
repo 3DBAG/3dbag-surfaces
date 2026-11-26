@@ -13,7 +13,7 @@ wheels = [
 
 [[package]]
 name = "building-surfaces"
-version = "2026.1012"
+version = "2026.1013"
 source = { editable = "." }
 dependencies = [
     { name = "mapbox-earcut" },
